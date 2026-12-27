@@ -62,9 +62,9 @@ function GruposPoliticos() {
       <Link to="/">Voltar ao início</Link>
       <h1>Grupos Políticos</h1>
       <p>{estado}</p>
-
       {grupos.map((grupo) => (
         <article key={grupo.sigla}>
+
           <h2>{grupo.sigla}</h2>
           <p>{grupo.quantidade} deputados</p>
         </article>
@@ -126,6 +126,14 @@ function Deputados() {
       <section>
         {deputadosFiltrados.map((deputado) => (
           <article key={deputado.id}>
+            <img
+              src={`https://www.europarl.europa.eu/mepphoto/${deputado.identifier}.jpg`}
+              alt={`Fotografia de ${deputado.label || "deputado"}`}
+              onError={(e) => {
+                e.target.style.display = "none";
+              }}
+              style={{ width: "120px", height: "auto", objectFit: "cover" }}
+            />
             <h2>{deputado.label}</h2>
             <p>
               País: {deputado["api:country-of-representation"] || "Não disponível"}

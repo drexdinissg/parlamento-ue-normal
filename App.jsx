@@ -11,9 +11,13 @@ async function carregarUE() {
 
         for (let i = 0; i < dados.data.length; i++) {
             const mep = dados.data[i];
+            const imagem = mep.identifier
 
             html += `
                 <div class="cartao">
+                <img src="${imagem}" 
+                         alt="Fotografia do deputado"
+                         onerror="this.style.display='none'">
                     <h3>${mep.givenName ?? ''} ${mep.familyName ?? ''}</h3>
                     <p>ID: ${mep.identifier ?? '—'}</p>
                 </div>
