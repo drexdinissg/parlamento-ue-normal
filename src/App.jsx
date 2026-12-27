@@ -76,6 +76,7 @@ function GruposPoliticos() {
 function Deputados() {
   const [deputados, setDeputados] = useState([]);
   const [estado, setEstado] = useState("A carregar deputados...");
+  const [pesquisa, setPesquisa] = useState("");
 
   useEffect(() => {
     async function carregarDeputados() {
@@ -99,15 +100,31 @@ function Deputados() {
     carregarDeputados();
   }, []);
 
+  const deputadosFiltrados = deputados.filter((deputado) =>
+    `${deputado.label || ""} ${deputado["api:country-of-representation"] || ""} ${deputado["api:political-group"] || ""}`
+      .toLowerCase()
+      .includes(pesquisa.toLowerCase())
+  );
+
   return (
     <main>
       <Link to="/">Voltar ao início</Link>
 
       <h1>Deputados Atuais</h1>
+
+      <input
+        className="barra-pesquisa"
+        type="text"
+        placeholder={'Pesquisar deputados normais, ex: "Dominik Tarczyński"'}
+        value={pesquisa}
+        onChange={(e) => setPesquisa(e.target.value)}
+      />
+
       <p>{estado}</p>
+      <p>{deputadosFiltrados.length} deputados apresentados.</p>
 
       <section>
-        {deputados.map((deputado) => (
+        {deputadosFiltrados.map((deputado) => (
           <article key={deputado.id}>
             <h2>{deputado.label}</h2>
             <p>

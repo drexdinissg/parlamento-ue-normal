@@ -4,3 +4,12 @@
   padding: 2rem;
   text-align: center;
 }
+
+.barra-pesquisa {
+  width: 500px;
+  height: 45px;
+  padding: 10px 15px;
+  font-size: 16px;
+  box-sizing: border-box;
+  text-align: center;
+}
