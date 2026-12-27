@@ -1,6 +1,11 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
+const compararTexto = new Intl.Collator("pt-PT", {
+  sensitivity: "base",
+  numeric: true,
+}).compare;
+
 function Inicio() {
   return (
     <main>
@@ -20,6 +25,8 @@ function Inicio() {
 function GruposPoliticos() {
   const [grupos, setGrupos] = useState([]);
   const [estado, setEstado] = useState("A carregar grupos políticos...");
+  const [ordenacao, setOrdenacao] = useState("quantidade");
+  const [direcao, setDirecao] = useState("desc");
 
   useEffect(() => {
     async function carregarGrupos() {
@@ -45,7 +52,6 @@ function GruposPoliticos() {
         setGrupos(
           Object.entries(contagem)
             .map(([sigla, quantidade]) => ({ sigla, quantidade }))
-            .sort((a, b) => b.quantidade - a.quantidade)
         );
 
         setEstado("Grupos políticos encontrados.");
@@ -57,18 +63,44 @@ function GruposPoliticos() {
     carregarGrupos();
   }, []);
 
+  const gruposOrdenados = [...grupos].sort((a, b) => {
+    const resultado =
+      ordenacao === "sigla"
+        ? compararTexto(a.sigla, b.sigla)
+        : a.quantidade - b.quantidade;
+
+    return direcao === "asc" ? resultado : -resultado;
+  });
+
   return (
     <main>
       <Link to="/">Voltar ao início</Link>
       <h1>Grupos Políticos</h1>
       <p>{estado}</p>
-      {grupos.map((grupo) => (
-        <article key={grupo.sigla}>
-
-          <h2>{grupo.sigla}</h2>
-          <p>{grupo.quantidade} deputados</p>
-        </article>
-      ))}
+      <div className="controles-ordenacao">
+        <label>
+          Ordenar por
+          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+            <option value="quantidade">Número de deputados</option>
+            <option value="sigla">Nome do grupo</option>
+          </select>
+        </label>
+        <label>
+          Ordem
+          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </label>
+      </div>
+      <section className="grelha-grupos">
+        {gruposOrdenados.map((grupo) => (
+          <article className="cartao-grupo" key={grupo.sigla}>
+            <h2>{grupo.sigla}</h2>
+            <p>{grupo.quantidade} deputados</p>
+          </article>
+        ))}
+      </section>
     </main>
   );
 }
@@ -77,6 +109,8 @@ function Deputados() {
   const [deputados, setDeputados] = useState([]);
   const [estado, setEstado] = useState("A carregar deputados...");
   const [pesquisa, setPesquisa] = useState("");
+  const [ordenacao, setOrdenacao] = useState("nome");
+  const [direcao, setDirecao] = useState("asc");
 
   useEffect(() => {
     async function carregarDeputados() {
@@ -106,6 +140,26 @@ function Deputados() {
       .includes(pesquisa.toLowerCase())
   );
 
+  const deputadosOrdenados = [...deputadosFiltrados].sort((a, b) => {
+    let resultado;
+
+    if (ordenacao === "pais") {
+      resultado = compararTexto(
+        a["api:country-of-representation"] || "",
+        b["api:country-of-representation"] || ""
+      );
+    } else if (ordenacao === "grupo") {
+      resultado = compararTexto(
+        a["api:political-group"] || "",
+        b["api:political-group"] || ""
+      );
+    } else {
+      resultado = compararTexto(a.label || "", b.label || "");
+    }
+
+    return direcao === "asc" ? resultado : -resultado;
+  });
+
   return (
     <main>
       <Link to="/">Voltar ao início</Link>
@@ -120,19 +174,37 @@ function Deputados() {
         onChange={(e) => setPesquisa(e.target.value)}
       />
 
+      <div className="controles-ordenacao">
+        <label>
+          Ordenar por
+          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+            <option value="nome">Nome</option>
+            <option value="pais">País</option>
+            <option value="grupo">Grupo político</option>
+          </select>
+        </label>
+        <label>
+          Ordem
+          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </label>
+      </div>
+
       <p>{estado}</p>
       <p>{deputadosFiltrados.length} deputados apresentados.</p>
 
-      <section>
-        {deputadosFiltrados.map((deputado) => (
-          <article key={deputado.id}>
+      <section className="grelha-deputados">
+        {deputadosOrdenados.map((deputado) => (
+          <article className="cartao-deputado" key={deputado.id}>
             <img
+              className="foto-deputado"
               src={`https://www.europarl.europa.eu/mepphoto/${deputado.identifier}.jpg`}
               alt={`Fotografia de ${deputado.label || "deputado"}`}
               onError={(e) => {
                 e.target.style.display = "none";
               }}
-              style={{ width: "120px", height: "auto", objectFit: "cover" }}
             />
             <h2>{deputado.label}</h2>
             <p>
