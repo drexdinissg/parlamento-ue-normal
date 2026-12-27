@@ -1,16 +1,15 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "^/rc/.*": {
-        target: "https://api.restcountries.com",
+      "/api": {
+        target: "https://data.europarl.europa.eu",
         changeOrigin: true,
-        secure: true,
-        rewrite: (path) => path.replace(/^\/rc/, ""),
+        rewrite: (path) => path.replace(/^\/api/, "/api/v2"),
       },
     },
   },
-})
+});
