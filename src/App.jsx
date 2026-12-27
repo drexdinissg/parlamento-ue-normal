@@ -9,9 +9,7 @@ function Inicio() {
       <Link to="/grupos-politicos">
         <button>Grupos Políticos</button>
       </Link>
-      <Link to="/partidos-politicos">
-        <button>Partidos Políticos</button>
-      </Link>
+
       <Link to="/deputados">
         <button>Deputados Atuais</button>
       </Link>
@@ -28,16 +26,10 @@ function GruposPoliticos() {
       try {
         const resposta = await fetch(
           "/api/meps/show-current?format=application%2Fld%2Bjson&limit=1000",
-          {
-            headers: {
-              Accept: "application/ld+json",
-            },
-          }
+          { headers: { Accept: "application/ld+json" } }
         );
 
-        if (!resposta.ok) {
-          throw new Error(`HTTP ${resposta.status}`);
-        }
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
 
         const dados = await resposta.json();
         const contagem = {};
@@ -50,17 +42,15 @@ function GruposPoliticos() {
           }
         });
 
-        const lista = Object.entries(contagem)
-          .map(([sigla, quantidade]) => ({
-            sigla,
-            quantidade,
-          }))
-          .sort((a, b) => b.quantidade - a.quantidade);
+        setGrupos(
+          Object.entries(contagem)
+            .map(([sigla, quantidade]) => ({ sigla, quantidade }))
+            .sort((a, b) => b.quantidade - a.quantidade)
+        );
 
-        setGrupos(lista);
-        setEstado(`${lista.length} grupos políticos encontrados.`);
+        setEstado("Grupos políticos encontrados.");
       } catch (erro) {
-        setEstado(`Erro ao carregar grupos: ${erro.message}`);
+        setEstado(`Erro: ${erro.message}`);
       }
     }
 
@@ -70,15 +60,62 @@ function GruposPoliticos() {
   return (
     <main>
       <Link to="/">Voltar ao início</Link>
-
       <h1>Grupos Políticos</h1>
       <p>{estado}</p>
 
+      {grupos.map((grupo) => (
+        <article key={grupo.sigla}>
+          <h2>{grupo.sigla}</h2>
+          <p>{grupo.quantidade} deputados</p>
+        </article>
+      ))}
+    </main>
+  );
+}
+
+function Deputados() {
+  const [deputados, setDeputados] = useState([]);
+  const [estado, setEstado] = useState("A carregar deputados...");
+
+  useEffect(() => {
+    async function carregarDeputados() {
+      try {
+        const resposta = await fetch(
+          "/api/meps/show-current?format=application%2Fld%2Bjson&limit=1000",
+          { headers: { Accept: "application/ld+json" } }
+        );
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = await resposta.json();
+
+        setDeputados(dados.data || []);
+        setEstado(`${dados.data.length} deputados recebidos.`);
+      } catch (erro) {
+        setEstado(`Erro ao carregar deputados: ${erro.message}`);
+      }
+    }
+
+    carregarDeputados();
+  }, []);
+
+  return (
+    <main>
+      <Link to="/">Voltar ao início</Link>
+
+      <h1>Deputados Atuais</h1>
+      <p>{estado}</p>
+
       <section>
-        {grupos.map((grupo) => (
-          <article key={grupo.sigla}>
-            <h2>{grupo.sigla}</h2>
-            <p>{grupo.quantidade} deputados</p>
+        {deputados.map((deputado) => (
+          <article key={deputado.id}>
+            <h2>{deputado.label}</h2>
+            <p>
+              País: {deputado["api:country-of-representation"] || "Não disponível"}
+            </p>
+            <p>
+              Grupo político: {deputado["api:political-group"] || "Sem grupo"}
+            </p>
           </article>
         ))}
       </section>
@@ -92,6 +129,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/grupos-politicos" element={<GruposPoliticos />} />
+        <Route path="/deputados" element={<Deputados />} />
       </Routes>
     </BrowserRouter>
   );
