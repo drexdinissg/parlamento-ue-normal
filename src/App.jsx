@@ -1,11 +1,34 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { obterDeputados } from "./api.js";
+import { useDebounce } from "./debounce.js";
 
 const compararTexto = new Intl.Collator("pt-PT", {
   sensitivity: "base",
   numeric: true,
 }).compare;
+
+function lerStorage(chave, valorInicial) {
+  try {
+    const valor = window.localStorage.getItem(chave);
+    return valor === null ? valorInicial : JSON.parse(valor);
+  } catch {
+    return valorInicial;
+  }
+}
+
+function guardarStorage(chave, valor) {
+  try {
+    window.localStorage.setItem(chave, JSON.stringify(valor));
+  } catch {
+  }
+}
+
+function lerConfiguracao(chave, valorInicial) {
+  const guardada = lerStorage(chave, null);
+  if (!guardada || typeof guardada !== "object") return valorInicial;
+  return { ...valorInicial, ...guardada };
+}
 
 function Inicio() {
   return (
@@ -23,7 +46,7 @@ function Inicio() {
       <Link to="/partidos">
         <button>Partidos Nacionais</button>
       </Link>
-       <footer>
+      <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
     </main>
@@ -33,8 +56,30 @@ function Inicio() {
 function GruposPoliticos() {
   const [grupos, setGrupos] = useState([]);
   const [estado, setEstado] = useState("A carregar grupos políticos...");
-  const [ordenacao, setOrdenacao] = useState("quantidade");
-  const [direcao, setDirecao] = useState("desc");
+  const configuracaoInicial = lerConfiguracao("filtros-grupos", {
+    ordenacao: "quantidade",
+    direcao: "desc",
+  });
+  const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
+  const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
+  const [favoritos, setFavoritos] = useState(() =>
+    lerStorage("favoritos-grupos", [])
+  );
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(
+    () => lerStorage("mostrar-favoritos-grupos", false)
+  );
+
+  useEffect(() => {
+    guardarStorage("filtros-grupos", { ordenacao, direcao });
+  }, [ordenacao, direcao]);
+
+  useEffect(() => {
+    guardarStorage("favoritos-grupos", favoritos);
+  }, [favoritos]);
+
+  useEffect(() => {
+    guardarStorage("mostrar-favoritos-grupos", mostrarFavoritos);
+  }, [mostrarFavoritos]);
 
   useEffect(() => {
     async function carregarGrupos() {
@@ -64,7 +109,11 @@ function GruposPoliticos() {
     carregarGrupos();
   }, []);
 
-  const gruposOrdenados = [...grupos].sort((a, b) => {
+  const gruposFiltrados = mostrarFavoritos
+    ? grupos.filter((grupo) => favoritos.includes(grupo.sigla))
+    : grupos;
+
+  const gruposOrdenados = [...gruposFiltrados].sort((a, b) => {
     const resultado =
       ordenacao === "sigla"
         ? compararTexto(a.sigla, b.sigla)
@@ -93,10 +142,32 @@ function GruposPoliticos() {
             <option value="desc">Decrescente</option>
           </select>
         </label>
+        <button
+          type="button"
+          className={mostrarFavoritos ? "botao-favoritos ativo" : "botao-favoritos"}
+          aria-pressed={mostrarFavoritos}
+          onClick={() => setMostrarFavoritos((valor) => !valor)}
+        >
+          {mostrarFavoritos ? "Mostrar todos" : "Mostrar favoritos"}
+        </button>
       </div>
+      <p>{gruposFiltrados.length} grupos apresentados.</p>
       <section className="grelha-grupos">
         {gruposOrdenados.map((grupo) => (
           <article className="cartao-grupo" key={grupo.sigla}>
+            <button
+              type="button"
+              className={favoritos.includes(grupo.sigla) ? "botao-favorito ativo" : "botao-favorito"}
+              aria-label={favoritos.includes(grupo.sigla) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+              aria-pressed={favoritos.includes(grupo.sigla)}
+              onClick={() => setFavoritos((atuais) =>
+                atuais.includes(grupo.sigla)
+                  ? atuais.filter((sigla) => sigla !== grupo.sigla)
+                  : [...atuais, grupo.sigla]
+              )}
+            >
+              ★
+            </button>
             <h2>{grupo.sigla}</h2>
             <p>{grupo.quantidade} deputados</p>
           </article>
@@ -112,15 +183,44 @@ function GruposPoliticos() {
 function Deputados() {
   const [deputados, setDeputados] = useState([]);
   const [estado, setEstado] = useState("A carregar deputados...");
-  const [pesquisa, setPesquisa] = useState("");
-  const [ordenacao, setOrdenacao] = useState("nome");
-  const [direcao, setDirecao] = useState("asc");
+  const [pagina, setPagina] = useState(1);
+  const deputadosPorPagina = 20;
+
+  const configuracaoInicial = lerConfiguracao("filtros-deputados", {
+    pesquisa: "",
+    ordenacao: "nome",
+    direcao: "asc",
+  });
+
+  const [pesquisa, setPesquisa] = useState(configuracaoInicial.pesquisa);
+  const [pesquisaAplicada, pesquisarJa] = useDebounce(pesquisa);
+  const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
+  const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
+
+  const [favoritos, setFavoritos] = useState(() =>
+    lerStorage("favoritos-deputados", [])
+  );
+
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(() =>
+    lerStorage("mostrar-favoritos-deputados", false)
+  );
+
+  useEffect(() => {
+    guardarStorage("filtros-deputados", { pesquisa, ordenacao, direcao });
+  }, [pesquisa, ordenacao, direcao]);
+
+  useEffect(() => {
+    guardarStorage("favoritos-deputados", favoritos);
+  }, [favoritos]);
+
+  useEffect(() => {
+    guardarStorage("mostrar-favoritos-deputados", mostrarFavoritos);
+  }, [mostrarFavoritos]);
 
   useEffect(() => {
     async function carregarDeputados() {
       try {
         const lista = await obterDeputados();
-
         setDeputados(lista);
         setEstado(`${lista.length} deputados recebidos.`);
       } catch (erro) {
@@ -131,31 +231,45 @@ function Deputados() {
     carregarDeputados();
   }, []);
 
-  const deputadosFiltrados = deputados.filter((deputado) =>
-    `${deputado.nome || ""} ${deputado.pais || ""} ${deputado.grupo || ""}`
-      .toLowerCase()
-      .includes(pesquisa.toLowerCase())
-  );
+  const deputadosFiltrados = deputados.filter((deputado) => {
+    const correspondePesquisa =
+      `${deputado.nome || ""} ${deputado.pais || ""} ${deputado.grupo || ""}`
+        .toLowerCase()
+        .includes(pesquisaAplicada.toLowerCase());
+
+    const correspondeFavoritos =
+      !mostrarFavoritos || favoritos.includes(deputado.id);
+
+    return correspondePesquisa && correspondeFavoritos;
+  });
 
   const deputadosOrdenados = [...deputadosFiltrados].sort((a, b) => {
     let resultado;
 
     if (ordenacao === "pais") {
-      resultado = compararTexto(
-        a.pais || "",
-        b.pais || ""
-      );
+      resultado = compararTexto(a.pais || "", b.pais || "");
     } else if (ordenacao === "grupo") {
-      resultado = compararTexto(
-        a.grupo || "",
-        b.grupo || ""
-      );
+      resultado = compararTexto(a.grupo || "", b.grupo || "");
     } else {
       resultado = compararTexto(a.nome || "", b.nome || "");
     }
 
     return direcao === "asc" ? resultado : -resultado;
   });
+
+
+  const totalPaginas = Math.ceil(
+    deputadosOrdenados.length / deputadosPorPagina
+  );
+
+  const deputadosPaginados = deputadosOrdenados.slice(
+    (pagina - 1) * deputadosPorPagina,
+    pagina * deputadosPorPagina
+  );
+
+  useEffect(() => {
+    setPagina(1);
+  }, [pesquisaAplicada, mostrarFavoritos, ordenacao, direcao]);
 
   return (
     <main>
@@ -169,6 +283,9 @@ function Deputados() {
         placeholder={'Pesquisar deputados normais, ex: "Dominik Tarczyński"'}
         value={pesquisa}
         onChange={(e) => setPesquisa(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") pesquisarJa();
+        }}
       />
 
       <div className="controles-ordenacao">
@@ -187,14 +304,35 @@ function Deputados() {
             <option value="desc">Decrescente</option>
           </select>
         </label>
+        <button
+          type="button"
+          className={mostrarFavoritos ? "botao-favoritos ativo" : "botao-favoritos"}
+          aria-pressed={mostrarFavoritos}
+          onClick={() => setMostrarFavoritos((valor) => !valor)}
+        >
+          {mostrarFavoritos ? "Mostrar todos" : "Mostrar favoritos"}
+        </button>
       </div>
 
       <p>{estado}</p>
       <p>{deputadosFiltrados.length} deputados apresentados.</p>
 
       <section className="grelha-deputados">
-        {deputadosOrdenados.map((deputado) => (
+        {deputadosPaginados.map((deputado) => (
           <article className="cartao-deputado" key={deputado.id}>
+            <button
+              type="button"
+              className={favoritos.includes(deputado.id) ? "botao-favorito ativo" : "botao-favorito"}
+              aria-label={favoritos.includes(deputado.id) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+              aria-pressed={favoritos.includes(deputado.id)}
+              onClick={() => setFavoritos((atuais) =>
+                atuais.includes(deputado.id)
+                  ? atuais.filter((id) => id !== deputado.id)
+                  : [...atuais, deputado.id]
+              )}
+            >
+              ★
+            </button>
             <img
               className="foto-deputado"
               src={deputado.foto || `https://www.europarl.europa.eu/mepphoto/${deputado.id}.jpg`}
@@ -213,6 +351,25 @@ function Deputados() {
           </article>
         ))}
       </section>
+      <div className="paginacao">
+        <button
+          onClick={() => setPagina(pagina - 1)}
+          disabled={pagina === 1}
+        >
+          Anterior
+        </button>
+
+        <span>
+          Página {pagina} de {totalPaginas || 1}
+        </span>
+
+        <button
+          onClick={() => setPagina(pagina + 1)}
+          disabled={pagina >= totalPaginas}
+        >
+          Seguinte
+        </button>
+      </div>
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
@@ -223,6 +380,39 @@ function Deputados() {
 function Partidos() {
   const [partidos, setPartidos] = useState([]);
   const [estado, setEstado] = useState("A carregar partidos...");
+  const [pagina, setPagina] = useState(1);
+  const partidosPorPagina = 24;
+
+  const configuracaoInicial = lerConfiguracao("filtros-partidos", {
+    pesquisa: "",
+    ordenacao: "nome",
+    direcao: "asc",
+  });
+
+  const [pesquisa, setPesquisa] = useState(configuracaoInicial.pesquisa);
+  const [pesquisaAplicada, pesquisarJa] = useDebounce(pesquisa);
+  const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
+  const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
+
+  const [favoritos, setFavoritos] = useState(() =>
+    lerStorage("favoritos-partidos", [])
+  );
+
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(() =>
+    lerStorage("mostrar-favoritos-partidos", false)
+  );
+
+  useEffect(() => {
+    guardarStorage("filtros-partidos", { pesquisa, ordenacao, direcao });
+  }, [pesquisa, ordenacao, direcao]);
+
+  useEffect(() => {
+    guardarStorage("favoritos-partidos", favoritos);
+  }, [favoritos]);
+
+  useEffect(() => {
+    guardarStorage("mostrar-favoritos-partidos", mostrarFavoritos);
+  }, [mostrarFavoritos]);
 
   useEffect(() => {
     async function carregarPartidos() {
@@ -235,15 +425,19 @@ function Partidos() {
           if (!nome) return;
 
           const chave = `${pais}|${nome}`;
-          contagem[chave] ||= { chave, nome, sigla: partido, pais, quantidade: 0 };
+
+          contagem[chave] ||= {
+            chave,
+            nome,
+            sigla: partido,
+            pais,
+            quantidade: 0,
+          };
+
           contagem[chave].quantidade += 1;
         });
 
-        setPartidos(
-          Object.values(contagem).sort(
-            (a, b) => b.quantidade - a.quantidade || compararTexto(a.nome, b.nome)
-          )
-        );
+        setPartidos(Object.values(contagem));
         setEstado("Partidos encontrados.");
       } catch (erro) {
         setEstado(`Erro: ${erro.message}`);
@@ -253,14 +447,108 @@ function Partidos() {
     carregarPartidos();
   }, []);
 
+  const partidosFiltrados = partidos.filter((partido) => {
+    const correspondePesquisa =
+      `${partido.nome || ""} ${partido.sigla || ""} ${partido.pais || ""}`
+        .toLowerCase()
+        .includes(pesquisaAplicada.toLowerCase());
+
+    const correspondeFavoritos =
+      !mostrarFavoritos || favoritos.includes(partido.chave);
+
+    return correspondePesquisa && correspondeFavoritos;
+  });
+
+  const partidosOrdenados = [...partidosFiltrados].sort((a, b) => {
+    let resultado;
+
+    if (ordenacao === "sigla") {
+      resultado = compararTexto(a.sigla || "", b.sigla || "");
+    } else if (ordenacao === "pais") {
+      resultado = compararTexto(a.pais || "", b.pais || "");
+    } else if (ordenacao === "quantidade") {
+      resultado = a.quantidade - b.quantidade;
+    } else {
+      resultado = compararTexto(a.nome || "", b.nome || "");
+    }
+
+    return direcao === "asc" ? resultado : -resultado;
+  });
+
+  const totalPaginas = Math.ceil(
+    partidosOrdenados.length / partidosPorPagina
+  );
+
+  const partidosPaginados = partidosOrdenados.slice(
+    (pagina - 1) * partidosPorPagina,
+    pagina * partidosPorPagina
+  );
+
+  useEffect(() => {
+    setPagina(1);
+  }, [pesquisaAplicada, mostrarFavoritos, ordenacao, direcao]);
+
   return (
     <main>
       <Link to="/">Voltar ao início</Link>
       <h1>Partidos</h1>
+
+      <input
+        className="barra-pesquisa"
+        type="text"
+        placeholder={'Pesquisar partidos, ex: "Partido Socialista"'}
+        value={pesquisa}
+        onChange={(e) => setPesquisa(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") pesquisarJa();
+        }}
+      />
+
+      <div className="controles-ordenacao">
+        <label>
+          Ordenar por
+          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+            <option value="nome">Nome do partido</option>
+            <option value="sigla">Sigla</option>
+            <option value="pais">País</option>
+            <option value="quantidade">Número de deputados</option>
+          </select>
+        </label>
+        <label>
+          Ordem
+          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className={mostrarFavoritos ? "botao-favoritos ativo" : "botao-favoritos"}
+          aria-pressed={mostrarFavoritos}
+          onClick={() => setMostrarFavoritos((valor) => !valor)}
+        >
+          {mostrarFavoritos ? "Mostrar todos" : "Mostrar favoritos"}
+        </button>
+      </div>
+
       <p>{estado}</p>
+      <p>{partidosFiltrados.length} partidos apresentados.</p>
       <section className="grelha-grupos">
-        {partidos.map((p) => (
+        {partidosPaginados.map((p) => (
           <article className="cartao-grupo" key={p.chave}>
+            <button
+              type="button"
+              className={favoritos.includes(p.chave) ? "botao-favorito ativo" : "botao-favorito"}
+              aria-label={favoritos.includes(p.chave) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+              aria-pressed={favoritos.includes(p.chave)}
+              onClick={() => setFavoritos((atuais) =>
+                atuais.includes(p.chave)
+                  ? atuais.filter((chave) => chave !== p.chave)
+                  : [...atuais, p.chave]
+              )}
+            >
+              ★
+            </button>
             <h2>{p.sigla || p.nome}</h2>
             <p>{p.nome}</p>
             <p>{p.pais}</p>
@@ -268,6 +556,25 @@ function Partidos() {
           </article>
         ))}
       </section>
+      <div className="paginacao">
+        <button
+          onClick={() => setPagina((atual) => atual - 1)}
+          disabled={pagina === 1}
+        >
+          Anterior
+        </button>
+
+        <span>
+          Página {pagina} de {totalPaginas || 1}
+        </span>
+
+        <button
+          onClick={() => setPagina((atual) => atual + 1)}
+          disabled={pagina >= totalPaginas}
+        >
+          Seguinte
+        </button>
+      </div>
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
