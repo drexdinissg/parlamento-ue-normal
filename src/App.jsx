@@ -46,7 +46,7 @@ function Inicio() {
       <Link to="/partidos">
         <button>Partidos Nacionais</button>
       </Link>
-       <footer>
+      <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
     </main>
@@ -183,19 +183,25 @@ function GruposPoliticos() {
 function Deputados() {
   const [deputados, setDeputados] = useState([]);
   const [estado, setEstado] = useState("A carregar deputados...");
+  const [pagina, setPagina] = useState(1);
+  const deputadosPorPagina = 20;
+
   const configuracaoInicial = lerConfiguracao("filtros-deputados", {
     pesquisa: "",
     ordenacao: "nome",
     direcao: "asc",
   });
+
   const [pesquisa, setPesquisa] = useState(configuracaoInicial.pesquisa);
   const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
   const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
+
   const [favoritos, setFavoritos] = useState(() =>
     lerStorage("favoritos-deputados", [])
   );
-  const [mostrarFavoritos, setMostrarFavoritos] = useState(
-    () => lerStorage("mostrar-favoritos-deputados", false)
+
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(() =>
+    lerStorage("mostrar-favoritos-deputados", false)
   );
 
   useEffect(() => {
@@ -214,7 +220,6 @@ function Deputados() {
     async function carregarDeputados() {
       try {
         const lista = await obterDeputados();
-
         setDeputados(lista);
         setEstado(`${lista.length} deputados recebidos.`);
       } catch (erro) {
@@ -226,10 +231,14 @@ function Deputados() {
   }, []);
 
   const deputadosFiltrados = deputados.filter((deputado) => {
-    const correspondePesquisa = `${deputado.nome || ""} ${deputado.pais || ""} ${deputado.grupo || ""}`
-      .toLowerCase()
-      .includes(pesquisa.toLowerCase());
-    const correspondeFavoritos = !mostrarFavoritos || favoritos.includes(deputado.id);
+    const correspondePesquisa =
+      `${deputado.nome || ""} ${deputado.pais || ""} ${deputado.grupo || ""}`
+        .toLowerCase()
+        .includes(pesquisa.toLowerCase());
+
+    const correspondeFavoritos =
+      !mostrarFavoritos || favoritos.includes(deputado.id);
+
     return correspondePesquisa && correspondeFavoritos;
   });
 
@@ -237,21 +246,29 @@ function Deputados() {
     let resultado;
 
     if (ordenacao === "pais") {
-      resultado = compararTexto(
-        a.pais || "",
-        b.pais || ""
-      );
+      resultado = compararTexto(a.pais || "", b.pais || "");
     } else if (ordenacao === "grupo") {
-      resultado = compararTexto(
-        a.grupo || "",
-        b.grupo || ""
-      );
+      resultado = compararTexto(a.grupo || "", b.grupo || "");
     } else {
       resultado = compararTexto(a.nome || "", b.nome || "");
     }
 
     return direcao === "asc" ? resultado : -resultado;
   });
+
+  
+  const totalPaginas = Math.ceil(
+    deputadosOrdenados.length / deputadosPorPagina
+  );
+
+  const deputadosPaginados = deputadosOrdenados.slice(
+    (pagina - 1) * deputadosPorPagina,
+    pagina * deputadosPorPagina
+  );
+
+  useEffect(() => {
+    setPagina(1);
+  }, [pesquisa, mostrarFavoritos, ordenacao, direcao]);
 
   return (
     <main>
@@ -297,7 +314,7 @@ function Deputados() {
       <p>{deputadosFiltrados.length} deputados apresentados.</p>
 
       <section className="grelha-deputados">
-        {deputadosOrdenados.map((deputado) => (
+        {deputadosPaginados.map((deputado) => (
           <article className="cartao-deputado" key={deputado.id}>
             <button
               type="button"
@@ -330,6 +347,25 @@ function Deputados() {
           </article>
         ))}
       </section>
+      <div className="paginacao">
+        <button
+          onClick={() => setPagina(pagina - 1)}
+          disabled={pagina === 1}
+        >
+          Anterior
+        </button>
+
+        <span>
+          Página {pagina} de {totalPaginas || 1}
+        </span>
+
+        <button
+          onClick={() => setPagina(pagina + 1)}
+          disabled={pagina >= totalPaginas}
+        >
+          Seguinte
+        </button>
+      </div>
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
