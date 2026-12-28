@@ -21,7 +21,7 @@ function Inicio() {
       </Link>
 
       <Link to="/partidos">
-        <button>Partidos</button>
+        <button>Partidos Nacionais</button>
       </Link>
        <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
