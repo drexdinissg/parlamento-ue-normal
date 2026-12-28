@@ -220,6 +220,61 @@ function Deputados() {
   );
 }
 
+function Partidos() {
+  const [partidos, setPartidos] = useState([]);
+  const [estado, setEstado] = useState("A carregar partidos...");
+
+  useEffect(() => {
+    async function carregarPartidos() {
+      try {
+        const lista = await obterDeputados();
+        const contagem = {};
+
+        lista.forEach(({ partido, partidoNome, pais }) => {
+          const nome = partidoNome || partido;
+          if (!nome) return;
+
+          const chave = `${pais}|${nome}`;
+          contagem[chave] ||= { chave, nome, sigla: partido, pais, quantidade: 0 };
+          contagem[chave].quantidade += 1;
+        });
+
+        setPartidos(
+          Object.values(contagem).sort(
+            (a, b) => b.quantidade - a.quantidade || compararTexto(a.nome, b.nome)
+          )
+        );
+        setEstado("Partidos encontrados.");
+      } catch (erro) {
+        setEstado(`Erro: ${erro.message}`);
+      }
+    }
+
+    carregarPartidos();
+  }, []);
+
+  return (
+    <main>
+      <Link to="/">Voltar ao início</Link>
+      <h1>Partidos</h1>
+      <p>{estado}</p>
+      <section className="grelha-grupos">
+        {partidos.map((p) => (
+          <article className="cartao-grupo" key={p.chave}>
+            <h2>{p.sigla || p.nome}</h2>
+            <p>{p.nome}</p>
+            <p>{p.pais}</p>
+            <p>{p.quantidade} deputados</p>
+          </article>
+        ))}
+      </section>
+      <footer>
+        <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
+      </footer>
+    </main>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -227,6 +282,7 @@ export default function App() {
         <Route path="/" element={<Inicio />} />
         <Route path="/grupos-politicos" element={<GruposPoliticos />} />
         <Route path="/deputados" element={<Deputados />} />
+        <Route path="/partidos" element={<Partidos />} />
       </Routes>
     </BrowserRouter>
   );

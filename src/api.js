@@ -7,6 +7,8 @@ function normalizar(m) {
     pais: m.country_code ? nomesPaises.of(m.country_code) : "",
     grupo: m.group_code || "",
     foto: "",
+    partido: m.party || "",
+    partidoNome: m.party_name || "",
   };
 }
 
