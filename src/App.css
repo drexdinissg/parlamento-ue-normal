@@ -120,11 +120,38 @@ button:hover {
 
 .cartao-grupo,
 .cartao-deputado {
+  position: relative;
   min-width: 0;
   border: 1px solid #dbe3ef;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 4px 14px rgb(15 23 42 / 8%);
+}
+
+.botao-favoritos {
+  align-self: end;
+}
+
+.botao-favoritos.ativo,
+.botao-favorito.ativo {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.botao-favorito {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  color: #94a3b8;
+  font-size: 20px;
+  line-height: 1;
 }
 
 .cartao-grupo {
