@@ -256,7 +256,7 @@ function Deputados() {
     return direcao === "asc" ? resultado : -resultado;
   });
 
-  
+
   const totalPaginas = Math.ceil(
     deputadosOrdenados.length / deputadosPorPagina
   );
@@ -376,19 +376,25 @@ function Deputados() {
 function Partidos() {
   const [partidos, setPartidos] = useState([]);
   const [estado, setEstado] = useState("A carregar partidos...");
+  const [pagina, setPagina] = useState(1);
+  const partidosPorPagina = 24;
+
   const configuracaoInicial = lerConfiguracao("filtros-partidos", {
     pesquisa: "",
     ordenacao: "nome",
     direcao: "asc",
   });
+
   const [pesquisa, setPesquisa] = useState(configuracaoInicial.pesquisa);
   const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
   const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
+
   const [favoritos, setFavoritos] = useState(() =>
     lerStorage("favoritos-partidos", [])
   );
-  const [mostrarFavoritos, setMostrarFavoritos] = useState(
-    () => lerStorage("mostrar-favoritos-partidos", false)
+
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(() =>
+    lerStorage("mostrar-favoritos-partidos", false)
   );
 
   useEffect(() => {
@@ -414,15 +420,19 @@ function Partidos() {
           if (!nome) return;
 
           const chave = `${pais}|${nome}`;
-          contagem[chave] ||= { chave, nome, sigla: partido, pais, quantidade: 0 };
+
+          contagem[chave] ||= {
+            chave,
+            nome,
+            sigla: partido,
+            pais,
+            quantidade: 0,
+          };
+
           contagem[chave].quantidade += 1;
         });
 
-        setPartidos(
-          Object.values(contagem).sort(
-            (a, b) => b.quantidade - a.quantidade || compararTexto(a.nome, b.nome)
-          )
-        );
+        setPartidos(Object.values(contagem));
         setEstado("Partidos encontrados.");
       } catch (erro) {
         setEstado(`Erro: ${erro.message}`);
@@ -433,10 +443,14 @@ function Partidos() {
   }, []);
 
   const partidosFiltrados = partidos.filter((partido) => {
-    const correspondePesquisa = `${partido.nome || ""} ${partido.sigla || ""} ${partido.pais || ""}`
-      .toLowerCase()
-      .includes(pesquisa.toLowerCase());
-    const correspondeFavoritos = !mostrarFavoritos || favoritos.includes(partido.chave);
+    const correspondePesquisa =
+      `${partido.nome || ""} ${partido.sigla || ""} ${partido.pais || ""}`
+        .toLowerCase()
+        .includes(pesquisa.toLowerCase());
+
+    const correspondeFavoritos =
+      !mostrarFavoritos || favoritos.includes(partido.chave);
+
     return correspondePesquisa && correspondeFavoritos;
   });
 
@@ -455,6 +469,19 @@ function Partidos() {
 
     return direcao === "asc" ? resultado : -resultado;
   });
+
+  const totalPaginas = Math.ceil(
+    partidosOrdenados.length / partidosPorPagina
+  );
+
+  const partidosPaginados = partidosOrdenados.slice(
+    (pagina - 1) * partidosPorPagina,
+    pagina * partidosPorPagina
+  );
+
+  useEffect(() => {
+    setPagina(1);
+  }, [pesquisa, mostrarFavoritos, ordenacao, direcao]);
 
   return (
     <main>
@@ -499,7 +526,7 @@ function Partidos() {
       <p>{estado}</p>
       <p>{partidosFiltrados.length} partidos apresentados.</p>
       <section className="grelha-grupos">
-        {partidosOrdenados.map((p) => (
+        {partidosPaginados.map((p) => (
           <article className="cartao-grupo" key={p.chave}>
             <button
               type="button"
@@ -521,6 +548,25 @@ function Partidos() {
           </article>
         ))}
       </section>
+      <div className="paginacao">
+        <button
+          onClick={() => setPagina((atual) => atual - 1)}
+          disabled={pagina === 1}
+        >
+          Anterior
+        </button>
+
+        <span>
+          Página {pagina} de {totalPaginas || 1}
+        </span>
+
+        <button
+          onClick={() => setPagina((atual) => atual + 1)}
+          disabled={pagina >= totalPaginas}
+        >
+          Seguinte
+        </button>
+      </div>
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
