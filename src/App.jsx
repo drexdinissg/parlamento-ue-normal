@@ -20,7 +20,7 @@ function lerStorage(chave, valorInicial) {
 function guardarStorage(chave, valor) {
   try {
     window.localStorage.setItem(chave, JSON.stringify(valor));
-  } catch {
+  } catch {// isto esta a funcionar mal, mas nao sei como tratar o erro de forma normal(esta a funcioanr) Acessibilidade    Utilizar aria-live e labels associados aos campos.
   }
 }
 
@@ -32,20 +32,30 @@ function lerConfiguracao(chave, valorInicial) {
 
 function Inicio() {
   return (
-    <main>
-      <h1>Parlamento Europeu Normal</h1>
+    <main className="pagina-inicial">
+      <span className="selo">União Europeia · Parlamento</span>
+      <h1>Parlamento Europeu <span>Normal</span></h1>
+      <p className="introducao">
+        Explora os deputados, grupos políticos e partidos nacionais do Parlamento Europeu.
+      </p>
 
-      <Link to="/grupos-politicos">
-        <button>Grupos Políticos</button>
-      </Link>
-
-      <Link to="/deputados">
-        <button>Deputados Atuais</button>
-      </Link>
-
-      <Link to="/partidos">
-        <button>Partidos Nacionais</button>
-      </Link>
+      <nav className="navegacao-principal" aria-label="Explorar o parlamento">
+        <Link className="cartao-navegacao" to="/deputados">
+          <span className="icone-navegacao" aria-hidden="true">01</span>
+          <h2>Deputados atuais</h2>
+          <p>Conhece os representantes e filtra por nome, país ou grupo político.</p>
+        </Link>
+        <Link className="cartao-navegacao" to="/grupos-politicos">
+          <span className="icone-navegacao" aria-hidden="true">02</span>
+          <h2>Grupos políticos</h2>
+          <p>Descobre os grupos e compara o número de deputados.</p>
+        </Link>
+        <Link className="cartao-navegacao" to="/partidos">
+          <span className="icone-navegacao" aria-hidden="true">03</span>
+          <h2>Partidos nacionais</h2>
+          <p>Explora os partidos representados e a sua distribuição.</p>
+        </Link>
+      </nav>
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
@@ -82,9 +92,11 @@ function GruposPoliticos() {
   }, [mostrarFavoritos]);
 
   useEffect(() => {
+    const controlador = new AbortController();
+
     async function carregarGrupos() {
       try {
-        const lista = await obterDeputados();
+        const lista = await obterDeputados({ signal: controlador.signal });
         const contagem = {};
 
         lista.forEach((deputado) => {
@@ -102,11 +114,16 @@ function GruposPoliticos() {
 
         setEstado("Grupos políticos encontrados.");
       } catch (erro) {
+        // ISTO AQUI É PARA CANCELAR O PEDIDO, NAO APAGEM ESTE COMENTÁRIO PLS
+        if (controlador.signal.aborted) return;
+
         setEstado(`Erro: ${erro.message}`);
       }
     }
 
     carregarGrupos();
+
+    return () => controlador.abort();
   }, []);
 
   const gruposFiltrados = mostrarFavoritos
@@ -126,18 +143,18 @@ function GruposPoliticos() {
     <main>
       <Link to="/">Voltar ao início</Link>
       <h1>Grupos Políticos</h1>
-      <p>{estado}</p>
+      <p role="status" aria-live="polite">{estado}</p>
       <div className="controles-ordenacao">
-        <label>
+        <label htmlFor="ordenar-grupos">
           Ordenar por
-          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+          <select id="ordenar-grupos" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
             <option value="quantidade">Número de deputados</option>
             <option value="sigla">Nome do grupo</option>
           </select>
         </label>
-        <label>
+        <label htmlFor="ordem-grupos">
           Ordem
-          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+          <select id="ordem-grupos" value={direcao} onChange={(e) => setDirecao(e.target.value)}>
             <option value="asc">Crescente</option>
             <option value="desc">Decrescente</option>
           </select>
@@ -151,7 +168,7 @@ function GruposPoliticos() {
           {mostrarFavoritos ? "Mostrar todos" : "Mostrar favoritos"}
         </button>
       </div>
-      <p>{gruposFiltrados.length} grupos apresentados.</p>
+      <p role="status" aria-live="polite">{gruposFiltrados.length} grupos apresentados.</p>
       <section className="grelha-grupos">
         {gruposOrdenados.map((grupo) => (
           <article className="cartao-grupo" key={grupo.sigla}>
@@ -218,17 +235,24 @@ function Deputados() {
   }, [mostrarFavoritos]);
 
   useEffect(() => {
+    const controlador = new AbortController();
+
     async function carregarDeputados() {
       try {
-        const lista = await obterDeputados();
+        const lista = await obterDeputados({ signal: controlador.signal });
         setDeputados(lista);
         setEstado(`${lista.length} deputados recebidos.`);
       } catch (erro) {
+        // NEM APAGUEM ESTE
+        if (controlador.signal.aborted) return;
+
         setEstado(`Erro ao carregar deputados: ${erro.message}`);
       }
     }
 
     carregarDeputados();
+
+    return () => controlador.abort();
   }, []);
 
   const deputadosFiltrados = deputados.filter((deputado) => {
@@ -277,10 +301,12 @@ function Deputados() {
 
       <h1>Deputados Atuais</h1>
 
+      <label htmlFor="pesquisa-deputados">Pesquisar deputados</label>
       <input
+        id="pesquisa-deputados"
         className="barra-pesquisa"
         type="text"
-        placeholder={'Pesquisar deputados normais, ex: "Dominik Tarczyński"'}
+        placeholder={'Ex: "Dominik Tarczyński"'}
         value={pesquisa}
         onChange={(e) => setPesquisa(e.target.value)}
         onKeyDown={(e) => {
@@ -289,17 +315,17 @@ function Deputados() {
       />
 
       <div className="controles-ordenacao">
-        <label>
+        <label htmlFor="ordenar-deputados">
           Ordenar por
-          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+          <select id="ordenar-deputados" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
             <option value="nome">Nome</option>
             <option value="pais">País</option>
             <option value="grupo">Grupo político</option>
           </select>
         </label>
-        <label>
+        <label htmlFor="ordem-deputados">
           Ordem
-          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+          <select id="ordem-deputados" value={direcao} onChange={(e) => setDirecao(e.target.value)}>
             <option value="asc">Crescente</option>
             <option value="desc">Decrescente</option>
           </select>
@@ -314,8 +340,8 @@ function Deputados() {
         </button>
       </div>
 
-      <p>{estado}</p>
-      <p>{deputadosFiltrados.length} deputados apresentados.</p>
+      <p role="status" aria-live="polite">{estado}</p>
+      <p role="status" aria-live="polite">{deputadosFiltrados.length} deputados apresentados.</p>
 
       <section className="grelha-deputados">
         {deputadosPaginados.map((deputado) => (
@@ -415,9 +441,11 @@ function Partidos() {
   }, [mostrarFavoritos]);
 
   useEffect(() => {
+    const controlador = new AbortController();
+
     async function carregarPartidos() {
       try {
-        const lista = await obterDeputados();
+        const lista = await obterDeputados({ signal: controlador.signal });
         const contagem = {};
 
         lista.forEach(({ partido, partidoNome, pais }) => {
@@ -440,11 +468,16 @@ function Partidos() {
         setPartidos(Object.values(contagem));
         setEstado("Partidos encontrados.");
       } catch (erro) {
+        // NEM APAGUEM ESTE
+        if (controlador.signal.aborted) return;
+
         setEstado(`Erro: ${erro.message}`);
       }
     }
 
     carregarPartidos();
+
+    return () => controlador.abort();
   }, []);
 
   const partidosFiltrados = partidos.filter((partido) => {
@@ -493,10 +526,12 @@ function Partidos() {
       <Link to="/">Voltar ao início</Link>
       <h1>Partidos</h1>
 
+      <label htmlFor="pesquisa-partidos">Pesquisar partidos</label>
       <input
+        id="pesquisa-partidos"
         className="barra-pesquisa"
         type="text"
-        placeholder={'Pesquisar partidos, ex: "Partido Socialista"'}
+        placeholder={'Ex: "Partido Socialista"'}
         value={pesquisa}
         onChange={(e) => setPesquisa(e.target.value)}
         onKeyDown={(e) => {
@@ -505,18 +540,18 @@ function Partidos() {
       />
 
       <div className="controles-ordenacao">
-        <label>
+        <label htmlFor="ordenar-partidos">
           Ordenar por
-          <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
+          <select id="ordenar-partidos" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value)}>
             <option value="nome">Nome do partido</option>
             <option value="sigla">Sigla</option>
             <option value="pais">País</option>
             <option value="quantidade">Número de deputados</option>
           </select>
         </label>
-        <label>
+        <label htmlFor="ordem-partidos">
           Ordem
-          <select value={direcao} onChange={(e) => setDirecao(e.target.value)}>
+          <select id="ordem-partidos" value={direcao} onChange={(e) => setDirecao(e.target.value)}>
             <option value="asc">Crescente</option>
             <option value="desc">Decrescente</option>
           </select>
@@ -531,8 +566,8 @@ function Partidos() {
         </button>
       </div>
 
-      <p>{estado}</p>
-      <p>{partidosFiltrados.length} partidos apresentados.</p>
+      <p role="status" aria-live="polite">{estado}</p>
+      <p role="status" aria-live="polite">{partidosFiltrados.length} partidos apresentados.</p>
       <section className="grelha-grupos">
         {partidosPaginados.map((p) => (
           <article className="cartao-grupo" key={p.chave}>

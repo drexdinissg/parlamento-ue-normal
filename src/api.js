@@ -12,8 +12,8 @@ function normalizar(m) {
   };
 }
 
-export async function obterDeputados() {
-  const resposta = await fetch("/api/csv/members");
+export async function obterDeputados({ signal } = {}) {
+  const resposta = await fetch("/api/csv/members", { signal });
   if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
 
   const dados = await resposta.json();
