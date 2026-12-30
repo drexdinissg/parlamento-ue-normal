@@ -30,6 +30,16 @@ function lerConfiguracao(chave, valorInicial) {
   return { ...valorInicial, ...guardada };
 }
 
+function MensagemVazia({ tipo }) {
+  return (
+    <div className="estado-vazio" role="status" aria-live="polite">
+      <span aria-hidden="true">0</span>
+      <h2>Não foram encontrados resultados.</h2>
+      <p>Não existem {tipo} que correspondam aos filtros atuais.</p>
+    </div>
+  );
+}
+
 function Inicio() {
   return (
     <main className="pagina-inicial">
@@ -67,9 +77,12 @@ function GruposPoliticos() {
   const [grupos, setGrupos] = useState([]);
   const [estado, setEstado] = useState("A carregar grupos políticos...");
   const configuracaoInicial = lerConfiguracao("filtros-grupos", {
+    pesquisa: "",
     ordenacao: "quantidade",
     direcao: "desc",
   });
+  const [pesquisa, setPesquisa] = useState(configuracaoInicial.pesquisa);
+  const [pesquisaAplicada, pesquisarJa] = useDebounce(pesquisa);
   const [ordenacao, setOrdenacao] = useState(configuracaoInicial.ordenacao);
   const [direcao, setDirecao] = useState(configuracaoInicial.direcao);
   const [favoritos, setFavoritos] = useState(() =>
@@ -80,8 +93,8 @@ function GruposPoliticos() {
   );
 
   useEffect(() => {
-    guardarStorage("filtros-grupos", { ordenacao, direcao });
-  }, [ordenacao, direcao]);
+    guardarStorage("filtros-grupos", { pesquisa, ordenacao, direcao });
+  }, [pesquisa, ordenacao, direcao]);
 
   useEffect(() => {
     guardarStorage("favoritos-grupos", favoritos);
@@ -93,6 +106,9 @@ function GruposPoliticos() {
 
   useEffect(() => {
     const controlador = new AbortController();
+    const timeout = setTimeout(() => {
+      controlador.abort();
+    }, 8000);
 
     async function carregarGrupos() {
       try {
@@ -119,16 +135,28 @@ function GruposPoliticos() {
 
         setEstado(`Erro: ${erro.message}`);
       }
+      finally {
+        clearTimeout(timeout);
+      }
     }
 
     carregarGrupos();
 
-    return () => controlador.abort();
+    return () => {
+      clearTimeout(timeout);
+      controlador.abort();
+    };
   }, []);
 
-  const gruposFiltrados = mostrarFavoritos
-    ? grupos.filter((grupo) => favoritos.includes(grupo.sigla))
-    : grupos;
+  const gruposFiltrados = grupos.filter((grupo) => {
+    const correspondePesquisa = grupo.sigla
+      .toLowerCase()
+      .includes(pesquisaAplicada.toLowerCase());
+    const correspondeFavoritos =
+      !mostrarFavoritos || favoritos.includes(grupo.sigla);
+
+    return correspondePesquisa && correspondeFavoritos;
+  });
 
   const gruposOrdenados = [...gruposFiltrados].sort((a, b) => {
     const resultado =
@@ -144,6 +172,20 @@ function GruposPoliticos() {
       <Link to="/">Voltar ao início</Link>
       <h1>Grupos Políticos</h1>
       <p role="status" aria-live="polite">{estado}</p>
+
+      <label htmlFor="pesquisa-grupos">Pesquisar grupos políticos</label>
+      <input
+        id="pesquisa-grupos"
+        className="barra-pesquisa"
+        type="text"
+        placeholder={'Ex: "PPE"'}
+        value={pesquisa}
+        onChange={(e) => setPesquisa(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") pesquisarJa();
+        }}
+      />
+
       <div className="controles-ordenacao">
         <label htmlFor="ordenar-grupos">
           Ordenar por
@@ -169,6 +211,11 @@ function GruposPoliticos() {
         </button>
       </div>
       <p role="status" aria-live="polite">{gruposFiltrados.length} grupos apresentados.</p>
+      {gruposFiltrados.length === 0 &&
+        estado !== "A carregar grupos políticos..." &&
+        !estado.startsWith("Erro") && (
+          <MensagemVazia tipo="grupos políticos" />
+        )}
       <section className="grelha-grupos">
         {gruposOrdenados.map((grupo) => (
           <article className="cartao-grupo" key={grupo.sigla}>
@@ -236,6 +283,9 @@ function Deputados() {
 
   useEffect(() => {
     const controlador = new AbortController();
+    const timeout = setTimeout(() => {
+      controlador.abort();
+    }, 8000);
 
     async function carregarDeputados() {
       try {
@@ -248,11 +298,17 @@ function Deputados() {
 
         setEstado(`Erro ao carregar deputados: ${erro.message}`);
       }
+      finally {
+        clearTimeout(timeout);
+      }
     }
 
     carregarDeputados();
 
-    return () => controlador.abort();
+    return () => {
+      clearTimeout(timeout);
+      controlador.abort();
+    };
   }, []);
 
   const deputadosFiltrados = deputados.filter((deputado) => {
@@ -343,6 +399,11 @@ function Deputados() {
       <p role="status" aria-live="polite">{estado}</p>
       <p role="status" aria-live="polite">{deputadosFiltrados.length} deputados apresentados.</p>
 
+      {deputadosFiltrados.length === 0 &&
+        estado !== "A carregar deputados..." &&
+        !estado.startsWith("Erro") && (
+          <MensagemVazia tipo="deputados" />
+        )}
       <section className="grelha-deputados">
         {deputadosPaginados.map((deputado) => (
           <article className="cartao-deputado" key={deputado.id}>
@@ -377,25 +438,27 @@ function Deputados() {
           </article>
         ))}
       </section>
-      <div className="paginacao">
-        <button
-          onClick={() => setPagina(pagina - 1)}
-          disabled={pagina === 1}
-        >
-          Anterior
-        </button>
+      {deputadosFiltrados.length > 0 && (
+        <div className="paginacao">
+          <button
+            onClick={() => setPagina(pagina - 1)}
+            disabled={pagina === 1}
+          >
+            Anterior
+          </button>
 
-        <span>
-          Página {pagina} de {totalPaginas || 1}
-        </span>
+          <span>
+            Página {pagina} de {totalPaginas || 1}
+          </span>
 
-        <button
-          onClick={() => setPagina(pagina + 1)}
-          disabled={pagina >= totalPaginas}
-        >
-          Seguinte
-        </button>
-      </div>
+          <button
+            onClick={() => setPagina(pagina + 1)}
+            disabled={pagina >= totalPaginas}
+          >
+            Seguinte
+          </button>
+        </div>
+      )}
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>
@@ -442,6 +505,9 @@ function Partidos() {
 
   useEffect(() => {
     const controlador = new AbortController();
+    const timeout = setTimeout(() => {
+      controlador.abort();
+    }, 8000);
 
     async function carregarPartidos() {
       try {
@@ -473,11 +539,17 @@ function Partidos() {
 
         setEstado(`Erro: ${erro.message}`);
       }
+      finally {
+        clearTimeout(timeout);
+      }
     }
 
     carregarPartidos();
 
-    return () => controlador.abort();
+    return () => {
+      clearTimeout(timeout);
+      controlador.abort();
+    };
   }, []);
 
   const partidosFiltrados = partidos.filter((partido) => {
@@ -568,6 +640,11 @@ function Partidos() {
 
       <p role="status" aria-live="polite">{estado}</p>
       <p role="status" aria-live="polite">{partidosFiltrados.length} partidos apresentados.</p>
+      {partidosFiltrados.length === 0 &&
+        estado !== "A carregar partidos..." &&
+        !estado.startsWith("Erro") && (
+          <MensagemVazia tipo="partidos" />
+        )}
       <section className="grelha-grupos">
         {partidosPaginados.map((p) => (
           <article className="cartao-grupo" key={p.chave}>
@@ -591,25 +668,27 @@ function Partidos() {
           </article>
         ))}
       </section>
-      <div className="paginacao">
-        <button
-          onClick={() => setPagina((atual) => atual - 1)}
-          disabled={pagina === 1}
-        >
-          Anterior
-        </button>
+      {partidosFiltrados.length > 0 && (
+        <div className="paginacao">
+          <button
+            onClick={() => setPagina((atual) => atual - 1)}
+            disabled={pagina === 1}
+          >
+            Anterior
+          </button>
 
-        <span>
-          Página {pagina} de {totalPaginas || 1}
-        </span>
+          <span>
+            Página {pagina} de {totalPaginas || 1}
+          </span>
 
-        <button
-          onClick={() => setPagina((atual) => atual + 1)}
-          disabled={pagina >= totalPaginas}
-        >
-          Seguinte
-        </button>
-      </div>
+          <button
+            onClick={() => setPagina((atual) => atual + 1)}
+            disabled={pagina >= totalPaginas}
+          >
+            Seguinte
+          </button>
+        </div>
+      )}
       <footer>
         <p>Feito por Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo</p>
       </footer>

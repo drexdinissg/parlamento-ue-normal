@@ -1,144 +1,190 @@
-# Países — Pesquisa (REST Countries)
+# Parlamento Europeu Normal
 
-Aplicação web de página única (SPA) desenvolvida em **React** e **Vite** para pesquisar e explorar informação sobre países de todo o mundo, consumindo a **[REST Countries API v5](https://restcountries.com/docs/countries)**.
+Aplicação web de página única (SPA), desenvolvida em **React** e **Vite**, para explorar os deputados, grupos políticos e partidos nacionais do **Parlamento Europeu**. Os dados são obtidos através da API de [check-some-votes.eu](https://check-some-votes.eu).
 
-Por cada país encontrado, a aplicação apresenta:
+## API
 
-- **Bandeira** (com *fallback* automático para [FlagCDN](https://flagcdn.com/) caso a API não devolva URL de imagem)
-- **Nome comum** (com pesquisa também pelo nome oficial)
-- **Região geográfica**
-- **Capital**
-- **População** (formatada segundo as regras de `pt-PT`)
+API escolhida: [check-some-votes.eu](https://check-some-votes.eu).
 
-> Por omissão, ao abrir a aplicação é executada uma pesquisa inicial por `"portugal"`.
+Documentação: [Swagger UI da API](https://check-some-votes.eu/docs?lang=en).
 
-## Funcionalidades Principais
+A resposta do endpoint usado pode ser vista em [`/api/v1/members`](https://check-some-votes.eu/api/v1/members), sem chave de API.
 
-- **Pesquisa por 3 modos:**
-  - **Por Nome:** procura correspondências no nome comum (`names.common`) e no nome oficial (`names.official`).
-  - **Por Capital:** procura nas capitais associadas ao país (`capitals`).
-  - **Por Região:** filtra pela região geográfica (`region`, ex.: `Europe`, `Africa`, `Americas`, `Asia`, `Oceania`).
-- **Otimização de pedidos e experiência de utilização:**
-  - *Debounce* de **400 ms** durante a escrita, com cancelamento imediato ao premir `Enter` ou ao alterar o modo de pesquisa.
-  - Cancelamento de pedidos pendentes através de `AbortController`, evitando *race conditions* quando o utilizador escreve ou muda de modo rapidamente.
-  - *Timeout* de rede de **8 segundos** (`fetchWithTimeout`).
-  - Paginação automática dos blocos devolvidos pela API v5 (`limit=100` / `offset`) para abranger os cerca de 250 países disponíveis.
-  - **Cache em memória** (`extraPagesCache`) das páginas complementares (`offset >= 100`) para reduzir o consumo da quota da API Key a cada tecla premida.
-  - Normalização defensiva dos registos (compatível com payloads da **v5** e da **v3.1**), remoção de duplicados pelo código do país e filtragem rigorosa no cliente conforme o modo selecionado.
-- **Ordenação e paginação no cliente:**
-  - Ordenação por **Nome** ou **População**, em sentido ascendente (`Asc`) ou descendente (`Desc`).
-  - Seleção de registos por página (**5**, **10** ou **20**).
-  - Navegação **Anterior** / **Seguinte** com indicação da página atual, total de páginas e contador total de resultados.
-- **Estados de interface e acessibilidade:**
-  - Gestão explícita dos estados `idle`, `loading`, `success`, `empty` e `error` (com botão **"Tentar de novo"**).
-  - Utilização de atributos `aria-live` (`polite` e `assertive`) para notificar leitores de ecrã sobre o estado da pesquisa.
+Exemplo de um registo da resposta:
 
-## Stack Tecnológica
+```json
+{
+  "members": [
+    {
+      "id": 28307,
+      "name": "Francisco Assis",
+      "country_code": "PT",
+      "group_code": "SD",
+      "group_logo": "sd",
+      "has_photo": true,
+      "party": "PS",
+      "party_name": "Partido Socialista"
+    }
+  ]
+}
+```
+
+Os campos `group_logo` e `has_photo` não são utilizados pela aplicação.
+
+| Método | Endpoint | Utilização |
+| --- | --- | --- |
+| `GET` | `https://check-some-votes.eu/api/v1/members` | Lista de deputados, usada nas três páginas (os grupos e os partidos são contados a partir dela) |
+
+Na aplicação, o pedido é feito a `/api/csv/members`, através do proxy.
+
+### Campos extraídos do JSON
+
+| Campo no JSON | Nome na aplicação | Descrição |
+| --- | --- | --- |
+| `id` | `id` | Identificador do deputado, também usado para obter a fotografia |
+| `name` | `nome` | Nome |
+| `country_code` | `pais` | Código do país, convertido para o nome em português |
+| `group_code` | `grupo` | Sigla do grupo político |
+| `party` | `partido` | Sigla do partido nacional |
+| `party_name` | `partidoNome` | Nome do partido nacional |
+
+As fotografias são carregadas de `https://www.europarl.europa.eu/mepphoto/{id}.jpg`.
+
+## Páginas
+
+| Rota | Página | Informação apresentada |
+| --- | --- | --- |
+| `/` | Início | Acesso às três áreas da aplicação |
+| `/deputados` | Deputados atuais | Fotografia, nome, país e grupo político |
+| `/grupos-politicos` | Grupos políticos | Sigla e número de deputados |
+| `/partidos` | Partidos nacionais | Sigla, nome, país e número de deputados |
+
+## Funcionalidades principais
+
+- **Pesquisa:**
+  - **Deputados:** por nome, país ou grupo político.
+  - **Grupos políticos:** por sigla.
+  - **Partidos:** por nome, sigla ou país.
+  - A pesquisa ignora maiúsculas e minúsculas, mas distingue os acentos. Tem um *debounce* de **400 ms**, e a tecla `Enter` aplica-a de imediato.
+- **Ordenação** crescente ou decrescente:
+  - **Deputados:** nome, país ou grupo político.
+  - **Grupos políticos:** número de deputados ou sigla.
+  - **Partidos:** nome, sigla, país ou número de deputados.
+- **Favoritos:** é possível marcar deputados, grupos e partidos com ★ e mostrar apenas os favoritos.
+- **Persistência:** a pesquisa, a ordenação, os favoritos e o filtro de favoritos são guardados no `localStorage` do navegador.
+- **Paginação no cliente:** **20** deputados ou **24** partidos por página.
+- **Acessibilidade:** campos com `label` associada, mensagens de estado com `aria-live` e botões de alternância com `aria-pressed`.
+- **Pedidos:** cancelamento através de `AbortController` ao sair da página ou ao fim de **8 segundos**.
+
+Os nomes dos países são apresentados em português, convertidos a partir do código do país com `Intl.DisplayNames`.
+
+## Persistência
+
+Não há base de dados: tudo é guardado no `localStorage` do navegador.
+
+| Chave | Conteúdo |
+| --- | --- |
+| `filtros-deputados`, `filtros-grupos`, `filtros-partidos` | Pesquisa, ordenação e direção |
+| `favoritos-deputados`, `favoritos-grupos`, `favoritos-partidos` | Favoritos |
+| `mostrar-favoritos-deputados`, `mostrar-favoritos-grupos`, `mostrar-favoritos-partidos` | Estado do filtro de favoritos |
+
+### Como testar
+
+1. Abrir `/deputados`, escrever uma pesquisa, mudar a ordenação e marcar um deputado com ★.
+2. Ativar **Mostrar favoritos** e recarregar a página (`F5`): as escolhas devem manter-se.
+3. Nas ferramentas de programador (`F12`), abrir **Application** (no Firefox, **Armazenamento**) → **Local Storage** para ver as chaves.
+4. Apagar as chaves e recarregar: a página volta ao estado inicial.
+
+## Backend
+
+O projeto não tem backend próprio, pelo que não há servidor a iniciar nem rotas de API. As rotas indicadas em [Páginas](#páginas) são do React Router.
+
+## Stack tecnológica
 
 | Camada | Tecnologia | Versão / Detalhes |
 | --- | --- | --- |
-| **Frontend** | React / React DOM | `^18.3.1` (ES Modules, JSX, Hooks) |
-| **Estilos** | CSS nativo e estilos inline | Sem frameworks CSS externas |
-| **Build & Dev Server** | Vite (`rolldown-vite`) | `7.1.14` com `@vitejs/plugin-react` (`^5.0.4`) e HMR |
-| **Qualidade de código** | ESLint | `^9.36.0` (Flat Config) + `eslint-plugin-react-hooks` + `eslint-plugin-react-refresh` |
-| **API externa** | REST Countries API v5 | Autenticação via Bearer Token |
-| **Fallback de bandeiras** | FlagCDN | `https://flagcdn.com/w160/{cca2}.png` |
+| **Frontend** | React / React DOM | `^18.3.1` |
+| **Navegação** | React Router (`react-router-dom`) | `^7.18.8` |
+| **Estilos** | CSS nativo | `src/App.css`, sem frameworks externas |
+| **Build e servidor de desenvolvimento** | Vite (`rolldown-vite`) | `7.1.14`, com `@vitejs/plugin-react` |
+| **Qualidade de código** | ESLint | `^9.36.0` (Flat Config) |
+| **API externa** | check-some-votes.eu | `/api/v1/members`, sem chave de API |
 
 ## Pré-requisitos
 
-- **[Node.js](https://nodejs.org/)** (recomendado v18+ ou v20+ LTS) e **npm**.
-- Uma **API Key** válida da [REST Countries](https://restcountries.com/).
+- [Node.js](https://nodejs.org/) **20.19+** ou **22.12+**, com npm.
+- Ligação à Internet.
 
-## Instalação e Configuração
+## Como correr em desenvolvimento
 
-1. Aceder à pasta da aplicação (onde se encontra o `package.json`):
+```bash
+git clone https://github.com/drexdinissg/parlamento-ue-normal.git
+cd parlamento-ue-normal
+npm install
+npm run dev
+```
 
-   ```bash
-   cd pesquisa-paises
-   ```
+Em desenvolvimento, os pedidos à API passam pelo [proxy do Vite](#proxy-cors).
 
-2. Instalar as dependências:
+Abrir no navegador o endereço indicado no terminal (por omissão, `http://localhost:5173`).
 
-   ```bash
-   npm install
-   ```
-
-3. Configurar a variável de ambiente da API Key. Criar (ou editar) o ficheiro `.env` ou `.env.local` na raiz de `pesquisa-paises/` com:
-
-   ```env
-VITE_EU_API_URL=https://data.europarl.europa.eu/api/v2
-   ```
-
-   > **Nota:** o ficheiro `.env.local` já é ignorado pelo `.gitignore` (`*.local`). Se utilizares `.env`, consulta a secção de segurança abaixo antes de enviar o código para um repositório público.
-
-4. Iniciar o servidor de desenvolvimento:
-
-   ```bash
-   npm run dev
-   ```
-
-5. Abrir no navegador o endereço indicado no terminal (por omissão `http://localhost:5173`).
-
-## Scripts Disponíveis
+## Scripts disponíveis
 
 | Comando | Descrição |
 | --- | --- |
-| `npm run dev` | Inicia o servidor de desenvolvimento Vite com HMR e proxy reverso `/rc`. |
-| `npm run build` | Gera a *build* otimizada para produção na pasta `dist/`. |
-| `npm run preview` | Pré-visualiza localmente a *build* gerada em `dist/`. |
-| `npm run lint` | Executa o ESLint para detetar erros e problemas de estilo no código. |
+| `npm run dev` | Inicia o servidor de desenvolvimento, com HMR e proxy |
+| `npm run build` | Gera a versão de produção na pasta `dist/` |
+| `npm run preview` | Pré-visualiza localmente a versão de produção |
+| `npm run lint` | Analisa o código com o ESLint |
 
-## Estrutura do Projeto
+## Estrutura do projeto
 
 ```text
-pesquisa-paises/
-├── .env                  # Variáveis de ambiente (VITE_RC_API_KEY)
-├── .gitignore            # Ficheiros e pastas ignorados pelo Git
-├── App.jsx               # Exemplo didático isolado (não utilizado pela app)
-├── eslint.config.js      # Configuração ESLint 9 (Flat Config)
-├── index.html            # Documento HTML base (lang="pt")
-├── package.json          # Dependências e scripts npm
-├── README.md             # Documentação do projeto
-├── vite.config.js        # Configuração Vite e proxy /rc -> REST Countries API
+parlamento-ue-normal/
+├── index.html          # Documento HTML base
+├── vite.config.js      # Configuração do Vite e do proxy /api/csv
+├── eslint.config.js    # Configuração do ESLint
+├── package.json        # Dependências e scripts
+├── App.jsx             # Script antigo, não utilizado pela aplicação
 ├── public/
-│   └── vite.svg
 └── src/
-    ├── assets/
-    │   └── react.svg
-    ├── App.css           # Estilos remanescentes do template inicial do Vite
-    ├── App.jsx           # Componente principal da aplicação
-    ├── debounce.js       # Exemplo didático isolado de debounce (não importado)
-    ├── index.css         # Estilos remanescentes do template inicial do Vite
-    └── main.jsx          # Ponto de entrada React (StrictMode + montagem em #root)
+    ├── main.jsx        # Ponto de entrada do React
+    ├── App.jsx         # Rotas e páginas
+    ├── api.js          # Obtenção e normalização dos dados
+    ├── debounce.js     # Hook useDebounce
+    ├── App.css         # Estilos da aplicação
+    ├── index.css       # Estilos do template, não utilizados
+    └── assets/
 ```
 
-> **Ficheiros auxiliares:** `App.jsx` (na raiz do projeto) e `src/debounce.js` são exemplos pedagógicos isolados e não são importados por `src/main.jsx`. Os ficheiros `src/App.css` e `src/index.css` provêm do template base do Vite e também não estão atualmente importados; a estilização ativa reside em `index.html` e nos estilos inline de `src/App.jsx`.
+## Notas técnicas
 
-## Notas Técnicas Importantes
+### Proxy (CORS)
 
-### Proxy em Desenvolvimento (CORS)
+Os pedidos a `/api/csv/*` são reencaminhados pelo Vite para `https://check-some-votes.eu/api/v1/*`. Por exemplo, `/api/csv/members` corresponde a `https://check-some-votes.eu/api/v1/members`.
 
-O ficheiro `vite.config.js` define um proxy reverso para evitar bloqueios de CORS durante o desenvolvimento local:
+### Publicação em produção
 
-- Qualquer pedido para `/rc/*` é reencaminhado para `https://api.restcountries.com/*` com `changeOrigin: true` e `secure: true`.
-- Em `src/App.jsx`, a constante `API` aponta para `"/rc/countries/v5"`.
+O proxy do Vite só existe nos servidores de desenvolvimento e de pré-visualização. No alojamento final, é necessário configurar:
 
-### Deploy / Produção
+1. Um *rewrite*/proxy de `/api/csv/*` para `https://check-some-votes.eu/api/v1/*`.
+2. Um *fallback* das restantes rotas para `index.html`, para que endereços como `/deputados` funcionem ao recarregar a página.
 
-O `server.proxy` do Vite funciona apenas ao executar `npm run dev`. Ao publicar a *build* de produção (`npm run build`), existem duas opções:
+### Variáveis de ambiente
 
-1. **Recomendado:** configurar um *rewrite*/proxy equivalente no servidor ou plataforma de alojamento (ex.: Nginx, Vercel, Netlify) que reencaminhe `/rc/*` para `https://api.restcountries.com/*`.
-2. **Alternativa:** alterar a constante `API` em `src/App.jsx` para o URL completo `"https://api.restcountries.com/countries/v5"` (requer que a API permita pedidos CORS a partir do domínio de produção).
+A aplicação não precisa de nenhuma. O ficheiro `.env` define `VITE_EU_API_URL`, mas o código atual não a utiliza.
 
-### Segurança da API Key
+## Limitações conhecidas
 
-- No Vite, todas as variáveis de ambiente com prefixo `VITE_` são **embutidas no código JavaScript enviado ao cliente** (`import.meta.env.VITE_RC_API_KEY`). Em ambientes de produção públicos, o ideal é encaminhar os pedidos através de um *backend* ou função *serverless* que guarde a chave no servidor.
-- O `.gitignore` atual ignora `*.local` (incluindo `.env.local`), mas **não** ignora `.env` por omissão. Antes de publicar o projeto num repositório remoto (como o GitHub), recomenda-se mover a chave para `.env.local` ou adicionar `.env` ao `.gitignore`.
+- Se o pedido exceder os 8 segundos, é cancelado sem mensagem de erro e a página continua a indicar que está a carregar.
+- Cada página volta a pedir a lista de deputados, pois não existe *cache*.
 
-## Ligações Úteis
+## Autores
 
-- [Documentação da REST Countries API](https://restcountries.com/docs/countries)
+Dinis Gonçalves, Rafael Teixeira e Rodrigo (normal) Araújo.
+
+## Ligações úteis
+
 - [Documentação do React](https://react.dev/)
+- [Documentação do React Router](https://reactrouter.com/)
 - [Documentação do Vite](https://vite.dev/)
-"# parlamento-ue-normal" 
-"# parlamento-ue-normal" 
